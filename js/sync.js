@@ -1,0 +1,270 @@
+/* Sincronización en dos partes:
+   1) 'main'  → datos de todos los títulos + imágenes de lo que se ve en Inicio y en las primeras filas de
+                Películas, Series y Canales (la app ya se puede usar).
+   2) runRest → en segundo plano: temporadas/episodios, imágenes de episodios y portadas del resto.
+   'all'      → todo junto (botón del logo: compara y actualiza solo lo nuevo).
+
+   [NUEVO] Además de catalog.json, se lee:
+     - data/library.json     (librería completa)
+     - data/proximamente.json (categoría Próximamente, aislada)
+     - data/categoryMap.json  (renombrado de categorías automáticas)
+*/
+(function () {
+  const C = window.APP_CONFIG;
+  const IMG_CACHE = 'ch-img-v1';
+
+  async function getJSON(u) {
+    const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('No se pudo leer ' + u);
+    return r.json();
+  }
+  async function pool(list, n, fn) {
+    let i = 0;
+    const workers = Array.from({ length: Math.min(n, list.length) }, async () => {
+      while (i < list.length) { const k = i++; await fn(list[k], k); }
+    });
+    await Promise.all(workers);
+  }
+  const abs = u => { try { return new URL(u, location.href).href; } catch { return u; } };
+  const shortHash = o => {
+    const s = JSON.stringify(o);
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  };
+
+  async function cacheFonts() {
+    if (!('caches' in window)) return;
+    try {
+      const cache = await caches.open('ch-font');
+      const cssUrl = C.ICON_FONT_CSS;
+      let css;
+      const hit = await cache.match(cssUrl, { ignoreVary: true });
+      if (hit) css = await hit.clone().text();
+      else {
+        const f = await fetch(cssUrl, { mode: 'cors' });
+        if (!f.ok) return;
+        await cache.put(cssUrl, f.clone());
+        css = await f.text();
+      }
+      for (const m of css.matchAll(/url\((https:[^)]+)\)/g)) {
+        if (!(await cache.match(m[1], { ignoreVary: true }))) {
+          const f = await fetch(m[1], { mode: 'cors' });
+          if (f.ok) await cache.put(m[1], f);
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function cacheImages(urls, onProgress, prune) {
+    if (!('caches' in window)) return;
+    const cache = await caches.open(IMG_CACHE);
+    const wanted = new Set(urls.map(abs));
+    if (prune) for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
+    const todo = [];
+    for (const u of wanted) if (!(await cache.match(u, { ignoreVary: true }))) todo.push(u);
+    let done = 0;
+    onProgress(0, todo.length);
+    await pool(todo, C.CONCURRENCY, async u => {
+      try {
+        const r = await fetch(u, { mode: 'cors' });
+        if (r.ok) await cache.put(u, r);
+      } catch (e) {}
+      done++;
+      onProgress(done, todo.length);
+    });
+  }
+
+  function cleanOverrides(o) {
+    const out = {};
+    Object.keys(o || {}).forEach(k => { if (!k.startsWith('_')) out[k] = o[k]; });
+    return out;
+  }
+
+  async function readSources() {
+    const [rawCat, rawOv, rawProx, rawMap, rawLib] = await Promise.all([
+      getJSON('data/catalog.json'),
+      getJSON('data/overrides.json').catch(() => ({})),
+      getJSON('data/proximamente.json').catch(() => ({ title: 'Próximamente', items: [] })),
+      getJSON('data/categoryMap.json').catch(() => ({})),
+      getJSON('data/library.json').catch(() => ({ library: [] }))
+    ]);
+    let chRaw = {};
+    try { chRaw = await getJSON('data/channels.json'); } catch (e) {}
+
+    const proximamente = {
+      title: rawProx.title || 'Próximamente',
+      items: (rawProx.items || []).map(TMDB.normalizeEntry)
+    };
+
+    // [NUEVO] Fusionar catalog + library en un solo objeto
+    const catalogMerged = TMDB.normalizeCatalog(rawCat);
+    catalogMerged.library = (rawLib.library || []).map(TMDB.normalizeEntry);
+
+    // [NUEVO] Hashes de fuentes (para comprobación de novedades futura)
+    const srcHash = {
+      catalog: shortHash(rawCat),
+      overrides: shortHash(rawOv),
+      channels: shortHash(chRaw),
+      proximamente: shortHash(rawProx),
+      categoryMap: shortHash(rawMap),
+      library: shortHash(rawLib)
+    };
+
+    return {
+      catalog: catalogMerged,
+      overrides: cleanOverrides(rawOv),
+      chItems: TMDB.channelItems(chRaw),
+      proximamente,
+      categoryMap: rawMap || {},
+      srcHash
+    };
+  }
+
+  function urlsOf(raws, overrides, stills) {
+    const urls = new Set();
+    raws.forEach(raw => {
+      const e = TMDB.effective(raw, overrides);
+      // [PUNTO 9] incluir frontimg
+      [e.poster, e.backdrop, e.logo, e.frontimg].forEach(u => u && urls.add(u));
+      if (stills && C.CACHE_EPISODE_STILLS) TMDB.seasonsOf(e).forEach(s => s.episodes.forEach(x => x.still && urls.add(x.still)));
+    });
+    return urls;
+  }
+  const rehash = n => { const { hash, addedAt, initial, ...rest } = n; return TMDB.hash(rest); };
+
+  function primaryIds(all, catalog, overrides) {
+    const eff = all.map(raw => TMDB.effective(raw, overrides));
+    const byEntry = new Map(eff.map(e => [e.entryKey, e]));
+    const ids = new Set();
+    const add = e => { if (e && !e.hidden) ids.add(e.id); };
+    catalog.hero.forEach(en => add(byEntry.get(en.entryKey)));
+    catalog.rows.forEach(r => r.items.forEach(en => add(byEntry.get(en.entryKey))));
+    const carOn = e => { const v = ('carousel' in e.ov && e.ov.carousel !== null) ? e.ov.carousel : e.carousel; return v !== undefined && v !== null && v !== false; };
+    ['tv', 'movie', 'channel'].forEach(type => {
+      const list = eff.filter(e => e.type === type && !e.hidden);
+      list.sort((a, b) => (b.release || '').localeCompare(a.release || '') || a.order - b.order);
+      list.slice(0, C.ROW_LIMIT).forEach(add);
+      list.filter(carOn).forEach(add);
+    });
+    return ids;
+  }
+
+  async function run({ first, phase = 'all', onProgress = () => {} }) {
+    const main = phase !== 'all';
+    const { catalog, overrides, chItems, proximamente, categoryMap, srcHash } = await readSources();
+
+    onProgress('Preparando…', 2);
+    const genres = await TMDB.fetchGenres();
+    await cacheFonts();
+
+    const entries = new Map();
+    // [PUNTO 8] Próximamente entra en la descarga (para que tenga datos), pero se excluye del pool normal en render
+    [...catalog.hero, ...catalog.rows.flatMap(r => r.items), ...(catalog.library || []), ...proximamente.items]
+      .forEach(e => entries.set(e.entryKey, e));
+    const list = [...entries.values()];
+    const keys = new Set([...entries.keys(), ...chItems.map(c => c.entryKey)]);
+    const existing = new Map((await DB.all()).map(i => [i.entryKey, i]));
+
+    const span = main ? 50 : 75;
+    let done = 0, added = 0, updated = 0, failed = 0;
+    const toPut = [], toDel = [];
+    onProgress(`Descargando catálogo… 0/${list.length}`, 5);
+    await pool(list, C.CONCURRENCY, async e => {
+      try {
+        const n = await TMDB.fetchItem(e, genres, { seasons: !main });
+        if (!n) failed++;
+        else {
+          const old = existing.get(e.entryKey);
+          if (main && old && old.seasonsData && old.seasonsData.length && String(old.seasonNums) === String(n.seasonNums)) { n.seasonsData = old.seasonsData; n.seasonsPending = false; n.hash = rehash(n); }
+          if (!old) { n.addedAt = Date.now(); n.initial = !!first; toPut.push(n); added++; }
+          else if (old.hash !== n.hash) {
+            n.addedAt = old.addedAt; n.initial = old.initial;
+            toPut.push(n); updated++;
+            if (old.id !== n.id) toDel.push(old.id);
+          }
+        }
+      } catch (err) {
+        if (err.message === 'NO_KEY' || err.message === 'BAD_KEY') throw err;
+        failed++;
+      }
+      done++;
+      onProgress(`Descargando catálogo… ${done}/${list.length}`, 5 + span * done / Math.max(list.length, 1));
+    });
+
+    chItems.forEach(c => {
+      const old = existing.get(c.entryKey);
+      if (!old) { c.addedAt = Date.now(); c.initial = !!first; toPut.push(c); added++; }
+      else if (old.hash !== c.hash) { c.addedAt = old.addedAt; c.initial = old.initial; toPut.push(c); updated++; }
+    });
+    const removed = [...existing.values()].filter(i => !keys.has(i.entryKey)).map(i => i.id);
+    if (toPut.length) await DB.putMany(toPut);
+    if (removed.length || toDel.length) await DB.del([...removed, ...toDel]);
+
+    const all = await DB.all();
+    if (!all.length) throw new Error('EMPTY');
+
+    let urls;
+    if (main) { const ids = primaryIds(all, catalog, overrides); urls = urlsOf(all.filter(r => ids.has(r.id)), overrides, false); }
+    else urls = urlsOf(all, overrides, true);
+    const base = 5 + span;
+    onProgress('Casi listo…', base);
+    if (phase !== 'data') await cacheImages([...urls], (d, t) => onProgress(`Guardando imágenes… ${d}/${t}`, base + (100 - base) * d / Math.max(t, 1)), !main);
+
+    await DB.set('catalog', catalog);
+    await DB.set('overrides', overrides);
+    await DB.set('genres', genres);
+    await DB.set('lastSync', Date.now());
+    await DB.set('synced', true);
+    await DB.set('phase2', !main);
+    // [PUNTO 8] Guardar Próximamente
+    await DB.set('proximamente', proximamente);
+    // [PUNTO 11] Guardar categoryMap
+    await DB.set('categoryMap', categoryMap);
+    // [NUEVO] Guardar hashes de fuentes
+    await DB.set('srcHash', srcHash);
+    onProgress('Listo', 100);
+    return { added, updated, removed: removed.length, failed, total: all.length };
+  }
+
+  async function runRest({ onProgress = () => {} } = {}) {
+    const overrides = (await DB.get('overrides')) || {};
+    let items = await DB.all();
+    const pending = items.filter(i => i.type === 'tv' && i.seasonsPending);
+    const w1 = pending.length ? 40 : 0;
+    let ok = true, done = 0;
+    onProgress('Descargando temporadas…', 0);
+    await pool(pending, 2, async it => {
+      try {
+        const sd = await TMDB.fetchSeasons(it.tmdb, (it.seasonNums || []).map(n => ({ season_number: n, episode_count: 1 })));
+        it.seasonsData = sd; it.seasonsPending = false; it.hash = rehash(it);
+        await DB.putMany([it]);
+      } catch (e) {
+        if (e.message === 'NO_KEY' || e.message === 'BAD_KEY') throw e;
+        ok = false;
+      }
+      done++;
+      onProgress('Descargando temporadas…', w1 * done / pending.length);
+    });
+    items = await DB.all();
+    const urls = urlsOf(items, overrides, true);
+    await cacheImages([...urls], (d, t) => onProgress('Guardando imágenes…', w1 + (100 - w1) * d / Math.max(t, 1)), true);
+    let finished = ok;
+    if (ok) { await DB.set('phase2', true); await DB.set('phase2Tries', 0); }
+    else {
+      const tries = ((await DB.get('phase2Tries')) || 0) + 1;
+      await DB.set('phase2Tries', tries);
+      if (tries >= 3) { await DB.set('phase2', true); finished = true; }
+    }
+    onProgress('Listo', 100);
+    return { ok: finished };
+  }
+
+  /* checkUpdates desactivado (boot simple). Se conserva por si se quiere usar más adelante. */
+  async function checkUpdates() {
+    if (!C.CHECK_UPDATES_ON_REOPEN) return { changed: false };
+    return { changed: false };
+  }
+
+  window.Sync = { run, runRest, checkUpdates };
+})();

@@ -19,28 +19,6 @@ body.kb #prof .focusable:focus{outline:.2rem solid #fff;outline-offset:.24rem}
 .av-add{position:absolute;inset:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center}
 .av-add .ms{font-size:4rem}
 body:not(.kb) :focus:not(.sel){outline:none!important}
-/* Todo en flujo normal: el scroll vertical es el del navegador */
-:root{--rail:0px;--left:var(--pad);--top:calc(4rem + env(safe-area-inset-top));--bottom:calc(5.8rem + env(safe-area-inset-bottom))}
-.browse .hero{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:78vh;min-height:78svh;padding-top:var(--top)}
-.browse .hero-bg,.detail .hero-bg{position:absolute;inset:0}
-.detail .hero-bg{bottom:auto;height:100vh;height:100svh}
-.browse .hero-info{position:relative;left:auto;bottom:auto;margin-left:var(--pad);padding-bottom:1rem}
-.browse .rows{position:relative;height:auto;overflow:visible;padding:0 0 var(--bottom)}
-.browse .rows-stack{transform:none;transition:none;will-change:auto}
-.browse .row{height:auto;margin-bottom:.6rem;scroll-margin-bottom:var(--bottom)}
-.detail{position:relative;min-height:100vh}
-.d-main{position:relative;inset:auto;min-height:100vh;min-height:100svh;padding-top:var(--top);padding-bottom:var(--bottom)}
-.hero-x{position:absolute;top:var(--top)}
-.page{padding-top:var(--top);padding-bottom:var(--bottom)}
-.search-page.vk{padding-top:var(--top);padding-bottom:var(--bottom);box-sizing:border-box}
-/* Logo arriba al centro */
-#logoBtn{position:absolute;z-index:40;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + .5rem);margin:0!important}
-body[data-view="play"] #logoBtn{display:none}
-/* Barra flotante de vidrio */
-#rail{left:50%;right:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + .8rem);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 1.6rem);height:auto;flex-direction:row;padding:.4rem .7rem;border-radius:10rem;background:rgba(30,35,55,.45);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid rgba(255,255,255,.16);box-shadow:0 .5rem 2rem rgba(0,0,0,.45)}
-#rail .navs{flex-direction:row;margin:0;gap:clamp(0rem,1.5vw,1.2rem)}
-#prog,#toast{bottom:var(--bottom)}
-.browse .hero{touch-action:pan-y}
 .more3{position:absolute;right:.3rem;bottom:.3rem;z-index:3;width:2.2rem;height:2.2rem;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;padding:0}
 .sheet-shade{position:fixed;inset:0;z-index:89;display:none;touch-action:none}
 .sheet.on~.sheet-shade{display:block}
@@ -54,14 +32,6 @@ body.kb .grab:focus::before{background:#fff}
 .sheet-body .overview{font-size:1rem;line-height:1.4}
 html:has(#splash:not(.splash--hidden):not([hidden])),html:has(#prof:not([hidden])),html:has(#load:not([hidden])),html:has(.sheet.on){overflow:hidden;overscroll-behavior:none}
 #prof{overscroll-behavior:contain}
-/* Pull to refresh: el fondo hace zoom y el logo se vuelve círculo */
-html,body{overscroll-behavior-y:none}
-.hero-bg{transform:scale(calc(1 + var(--pull,0)*.22));transform-origin:50% 0;transition:transform .35s}
-html.pulling .hero-bg{transition:none}
-#logoBtn::after{content:"";position:absolute;left:50%;top:50%;width:2.2rem;height:2.2rem;margin:-1.1rem;border-radius:50%;border:.22rem solid rgba(255,255,255,.25);border-top-color:#fff;opacity:var(--pull,0);transform:rotate(calc(var(--pull,0)*360deg))}
-#logoBtn img{opacity:calc(1 - var(--pull,0));transform:scale(calc(1 - var(--pull,0)*.5))}
-#logoBtn.refreshing img{opacity:0}
-#logoBtn.refreshing::after{opacity:1;animation:spin .8s linear infinite}
 html,body,#view,.detail{overflow-x:clip;max-width:100%}
 .row-cv .card::after{content:"replay";position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:rgba(0,0,0,.38);color:#fff;font:normal 2.6rem/1 "Material Symbols Outlined";pointer-events:none}
 #fpanel:not([hidden]){position:fixed;z-index:90;left:0;right:0;top:auto;bottom:0;margin:0 auto;width:auto;max-width:44rem;max-height:70vh;max-height:70svh;display:flex;flex-direction:column;flex-wrap:nowrap;gap:0;padding:0 0 env(safe-area-inset-bottom);overflow-y:auto;overscroll-behavior:contain;background:#12162a;border:0;border-top:1px solid rgba(255,255,255,.16);border-radius:1.4rem 1.4rem 0 0;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);animation:up .3s}
@@ -71,3 +41,12 @@ html:has(#fpanel:not([hidden])) #rail{visibility:hidden}
 .sheet-body .sheet-list{display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;margin:.4rem 0 0;padding:.9rem;border:0;border-top:1px solid rgba(255,255,255,.14);background:transparent;color:#fff;font:inherit;font-weight:700}
 body.kb .sheet-list:focus{outline:.16rem solid #fff;border-radius:.6rem}
 #fpanel>*{flex:none;width:100%;text-align:left;border-radius:0;border-width:0 0 1px;border-color:rgba(255,255,255,.08);padding:.85rem 1.2rem}
+#prog{position:fixed;z-index:110;left:1rem;bottom:1rem}
+#logoBtn.refreshing img{animation:spin .8s linear infinite}
+/* Táctil: las filas usan el scroll nativo con el mismo imán que el horizontal */
+@media (pointer:coarse){
+  .browse .rows{overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y}
+  .browse .rows-stack{transform:none;transition:none;padding-bottom:2.6rem}
+  .browse .row{scroll-snap-align:start;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+}
+.more3{bottom:auto;top:.3rem}

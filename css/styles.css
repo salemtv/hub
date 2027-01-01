@@ -25,8 +25,8 @@
 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
-html{font-size:clamp(12px,.70vw + 4px,30px);background:var(--bg);color:var(--fg);-webkit-tap-highlight-color:transparent;touch-action:auto}
-body{font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:500;min-height:100vh;overflow-x:clip;-webkit-font-smoothing:antialiased}
+html{font-size:clamp(12px,.70vw + 4px,30px);background:var(--bg);color:var(--fg);-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
+body{font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:500;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 img{display:block;-webkit-user-drag:none;user-drag:none}
@@ -36,10 +36,10 @@ img{display:block;-webkit-user-drag:none;user-drag:none}
 /* Sin barras de scroll visibles (el scroll sigue funcionando) y sin efecto de rebote */
 html,*{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
-.track,.seasons{overscroll-behavior-x:contain}
+html,body,.track,.seasons,.rows,.s-main,.s-side{overscroll-behavior:contain auto}
 
 /* Pantallas con filas fijas (el scroll lo hace la app, no la página) */
-body[data-view="play"]{overflow:hidden;height:100vh}
+body[data-view="home"],body[data-view="series"],body[data-view="peliculas"],body[data-view="canales"],body[data-view="t"],body[data-view="play"]{overflow:hidden;height:100vh}
 
 /* ---------- 2. Iconos (Google Material Symbols Outlined; FILL 1 = activo) ---------- */
 .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:1.6rem;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-feature-settings:'liga';font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;width:1em;height:1em;overflow:hidden}
@@ -57,7 +57,7 @@ body[data-view="play"] #rail{display:none}
 .nav.active{background:rgba(255,255,255,.16);color:#fff}
 .nav:hover,.logo-btn:hover{background:rgba(255,255,255,.12);color:#fff}
 body.kb .nav:focus,body.kb .logo-btn:focus{background:rgba(255,255,255,.22);color:#fff;box-shadow:0 0 0 .16rem #fff}
-.bgdl{--p:0%;position:fixed;z-index:110;left:50%;bottom:1.2rem;transform:translateX(-50%);width:3rem;height:3rem;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(#fff var(--p),rgba(255,255,255,.18) 0);transition:opacity .4s;pointer-events:none}
+.bgdl{--p:0%;position:absolute;left:50%;bottom:1.2rem;transform:translateX(-50%);width:3rem;height:3rem;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(#fff var(--p),rgba(255,255,255,.18) 0);transition:opacity .4s;pointer-events:none}
 .bgdl::before{content:'';position:absolute;inset:.2rem;border-radius:50%;background:#0b0d14}
 .bgdl>*{position:relative}
 .bgdl .ms{font-size:1.05rem}
@@ -277,7 +277,16 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 .p-msg-b{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin-top:.6rem}
 
 /* ---------- 10. Arranque y avisos ---------- */
+#boot{position:fixed;inset:0;z-index:100;background:url("icons/background.mp4");display:grid;place-items:center;text-align:center;transition:opacity .4s}
+#boot.off{opacity:0;pointer-events:none;visibility:hidden}
 .boot-in{width:min(28rem,82vw)}
+#bootLogo{width:6rem;height:6rem;margin:0 auto 1.4rem;animation:pulse 1.6s ease-in-out infinite}
+#bootText{font-size:1.1rem;color:#8f8f8f;letter-spacing:.02em;min-height:1.6em}
+#bootNote{margin-top:1.2rem;font-size:.9rem;color:#6f6f6f}
+.bar{height:.35rem;border-radius:1rem;background:rgba(255,255,255,.12);overflow:hidden;margin-top:1rem}
+.bar i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
+#bootRetry{margin-top:1.4rem}
+#bootRetry[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:2rem;transform:translate(-50%,1.5rem);opacity:0;pointer-events:none;z-index:90;background:rgba(236,238,244,.97);color:#0d1020;padding:.8rem 1.4rem;border-radius:.5rem;font-weight:600;max-width:86vw;text-align:center;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @keyframes pulse{50%{transform:scale(.8);opacity:.55}}

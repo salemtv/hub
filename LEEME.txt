@@ -35,3 +35,14 @@ Un solo código maneja el vertical en cualquier parte de la pestaña (portada y 
 v54
 - Táctil: vuelve el rebote al cambiar de categoría y en el primer y último extremo.
 - PC: arrastra una categoría con el ratón para moverla a los lados; al soltar no abre el artículo.
+
+v55
+- Aviso abajo con el resumen: nuevos, cambiados y eliminados.
+- Buscar y Mi lista se repintan al llegar novedades.
+- Si estás en el último artículo, arriba/abajo va al último de la otra categoría.
+- TV: barra sin contorno amarillo (foco blanco). Sin probar en TV.
+
+v56
+- PC: arrastrar con el ratón también en episodios y temporadas.
+- Pulsar fuera cierra Episodios, Quizá también te guste, la descripción ampliada y la vista de selección.
+- TV: sin contorno de foco en la barra (ni blanco ni amarillo). El icono enfocado solo se ve en blanco.

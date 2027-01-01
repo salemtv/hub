@@ -19,7 +19,7 @@ body.kb #prof .focusable:focus{outline:.2rem solid #fff;outline-offset:.24rem}
 .av-add{position:absolute;inset:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center}
 .av-add .ms{font-size:4rem}
 body:not(.kb) :focus:not(.sel){outline:none!important}
-.more3{position:absolute;right:.3rem;bottom:.3rem;z-index:3;width:2.2rem;height:2.2rem;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;padding:0}
+.more3{position:absolute;right:.3rem;bottom:.3rem;z-index:3;width:2.2rem;height:2.2rem;border:0;border-radius:50%;text-shadow:1px 1px 8px rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;padding:0}
 .sheet-shade{position:fixed;inset:0;z-index:89;display:none;touch-action:none}
 .sheet.on~.sheet-shade{display:block}
 .sheet{position:fixed;z-index:90;left:0;right:0;bottom:0;margin:auto;max-width:44rem;max-height:90vh;max-height:90svh;border-radius:1.4rem 1.4rem 0 0;background:#12162a;border-top:1px solid rgba(255,255,255,.16);transform:translateY(105%);visibility:hidden;transition:transform .3s,visibility .3s;display:flex;flex-direction:column}

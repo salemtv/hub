@@ -22,18 +22,17 @@
   };
   const view = $('#view');
   const isDesk = () => true;
-  const isTouch = () => document.documentElement.classList.contains('touch');
-  if (navigator.maxTouchPoints > 0 && matchMedia('(any-pointer:coarse)').matches) document.documentElement.classList.add('touch');
+  const COARSE = matchMedia('(pointer:coarse)').matches;
+  const isTouch = () => COARSE;
   const vkMQ = matchMedia('(min-width:1200px) and (orientation:landscape)');
   document.title = C.APP_NAME;
 
   /* ---------- Rail ---------- */
-  const NAV = [['', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['peliculas', 'Películas', 'theaters'], ['series', 'Series', 'tv'], ['canales', 'Canales', 'settings_input_antenna'], ['lista', 'Mi lista', 'bookmark']];
+  const NAV = [['buscar', 'Buscar', 'search'], ['', 'Inicio', 'home'], ['peliculas', 'Películas', 'theaters'], ['series', 'Series', 'tv'], ['canales', 'Canales', 'settings_input_antenna'], ['lista', 'Mi lista', 'bookmark']];
   $('#rail').innerHTML =
     `<button id="logoBtn" class="logo-btn focusable" aria-label="Inicio" title="Inicio"><img src="icons/logo.png" alt=""></button>` +
     `<div class="navs">${NAV.map(([h, l, i]) => `<a class="nav focusable" href="#/${h}" data-nav="${h}" aria-label="${l}" title="${l}">${ms(i)}</a>`).join('')}</div>`;
   const logoBtn = $('#logoBtn');
-  $('#rail').before(logoBtn);
   const proBack = () => `<button class="ibtn pro-back focusable" data-act="back" aria-label="Atrás">${ms('arrow_back')}</button>`;
 
   /* ---------- Datos ---------- */
@@ -496,7 +495,8 @@
   }
 
   function setRow(i) {
-    const vp = $('.rows'); if (!vp) return;
+    if (COARSE) { const r = $$('.row')[i], v = $('.rows'); if (r && v) { S.row = i; v.scrollTop = r.offsetTop; } return; }
+     if (!vp) return;
     const total = $$('.row', vp).length;
     S.row = Math.max(0, Math.min(Math.max(0, total - (S.n || 1)), i));
     vp.style.setProperty('--ri', S.row);
@@ -526,11 +526,15 @@
     }
     if (!rows.length) { view.innerHTML = emptyState(kind === 'channels' ? 'Aún no hay canales. Agrégalos a mano en data/channels.json.' : 'No hay títulos en esta sección.'); return; }
     S.slides = carouselList(kind); S.si = 0;
-        view.innerHTML = `<section class="browse"><div class="hero"><div class="hero-bg"><div class="shade s1"></div><div class="shade s2"></div></div>` +
-      `<button id="heroX" class="hero-x" hidden aria-label="Cerrar selección">${ms('close')}</button><div class="hero-info"></div></div><div class="rows" id="rows"><div class="rows-stack">${rows.map(rowHtml).join('')}</div></div></section>`;
+        view.innerHTML = `<section class="browse"><div class="hero-bg"><div class="shade s1"></div><div class="shade s2"></div></div>` +
+      `<button id="heroX" class="hero-x" hidden aria-label="Cerrar selección">${ms('close')}</button><div class="hero-info"></div><div class="rows" id="rows"><div class="rows-stack">${rows.map(rowHtml).join('')}</div></div></section>`;
     // [FIX] Limpiar flags de TOP 10 una vez pintado el DOM (evita que "Destacado" aparezca en otras filas)
     rows.forEach(r => r.items.forEach(it => { delete it._top10Badge; delete it._top10; }));
     const vp = $('.rows');
+    vp.addEventListener('scroll', () => {
+      if (!COARSE) { vp.scrollTop = 0; vp.scrollLeft = 0; return; }
+      const r = $('.row'); if (r) S.row = Math.round(vp.scrollTop / r.offsetHeight);
+    }, { passive: true });
     fitRows();
     const m = S.focus[S.key];
     if (m) { const c = $(`.card[data-id="${CSS.escape(m.id)}"]`); if (c) ensureRow($$('.row').indexOf(c.closest('.row'))); }
@@ -575,6 +579,16 @@
     S.returnMode = '';
   }
   const ready = new Set();
+  /* El detalle vive solo mientras se mira: al salir se libera */
+  async function release() {
+    const ids = [...ready]; ready.clear();
+    const all = ids.length ? await DB.all() : [];
+    ids.forEach(id => {
+      const raw = all.find(x => x.id === id); if (!raw) return;
+      const it = TMDB.effective(raw, S.ov); S.items.set(id, it); S.byEntry.set(it.entryKey, it);
+    });
+  }
+  addEventListener('hashchange', () => { if (!['t', 'play'].includes(parse().name)) release(); });
   async function openDetail(id) {
     if (ready.has(id) || !S.items.get(id)) return renderDetail(id);
     view.innerHTML = ''; Boot.loader(true);
@@ -584,7 +598,6 @@
       if (raw && (raw.seasonNums || []).length) {
         raw.seasonsData = await TMDB.fetchSeasons(raw.tmdb, raw.seasonNums.map(n => ({ season_number: n, episode_count: 1 })));
         raw.seasonsPending = false;
-        await DB.putMany([raw]);
         it = TMDB.effective(raw, S.ov); S.items.set(id, it); S.byEntry.set(it.entryKey, it);
       }
     } catch (e) { ok = false; }
@@ -847,7 +860,7 @@
     }
     const row = el.closest('.row');
     if ($('.detail') && el.closest('.d-main')) return;
-    if (row && $('.browse')) { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); return; }
+    if (row && $('.browse')) { ensureRow($$('.row').indexOf(row)); return; }
     if ($('.player')) return;
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
@@ -905,7 +918,7 @@
     const row = a.closest('.row');
     if (!row || !a.matches('.card')) return false;
     const rows = $$('.row'), j = rows.indexOf(row) + (dir === 'down' ? 1 : -1);
-    if (j >= rows.length) return false;
+    if (j >= rows.length) return true;
     if (j < 0) return false;
     const ar = a.getBoundingClientRect(), cx = ar.left + ar.width / 2;
     let best = null, bd = Infinity;
@@ -953,42 +966,19 @@
   document.body.append(sheet);
   const shade = document.createElement('div');
   shade.className = 'sheet-shade'; document.body.append(shade);
-  let back = null;
-  /* Solo sube si el panel taparía la tarjeta */
-  function place(card) {
-    back = null;
-    if (!card) return;
-    const over = card.getBoundingClientRect().bottom - (innerHeight - sheet.offsetHeight - 12);
-    if (over <= 0) return;
-    const box = card.closest('.s-main'), inner = box && box.scrollHeight > box.clientHeight;
-    const el = inner ? box : document.scrollingElement, from = el.scrollTop;
-    const missing = over - (el.scrollHeight - el.clientHeight - from);
-    const rows = $$('.row'), last = rows.length && card.closest('.row') === rows[rows.length - 1];
-    const pad = inner ? box : view;
-    if (missing > 0) pad.style.paddingBottom = Math.ceil(missing) + 'px';
-    el.scrollBy({ top: over, behavior: 'smooth' });
-    /* Última categoría (o si hubo que crear espacio): al cerrar vuelve a su sitio */
-    if (last || missing > 0) back = { el, from, pad };
-  }
-  const closeSheet = () => {
-    sheet.classList.remove('on'); sheet.inert = true;
-    if (!back) return;
-    const { el, from, pad } = back; back = null;
-    requestAnimationFrame(() => el.scrollTo({ top: from, behavior: 'smooth' }));
-    setTimeout(() => { if (!sheet.classList.contains('on')) pad.style.paddingBottom = ''; }, 450);
-  };
+  const closeSheet = () => { sheet.classList.remove('on'); sheet.inert = true; };
   function openSheet(it, card) {
     sheet.innerHTML = `<button class="grab focusable" aria-label="Cerrar"></button><div class="sheet-body"><h2>${esc(it.title)}</h2>` +
       `<div class="meta">${labelOf(it) ? `<span class="label">${esc(labelOf(it))}</span>` : ''}${meta(it, true)}</div>` +
       (it.tagline ? `<p class="tagline">${esc(it.tagline)}</p>` : '') + `<p class="overview">${esc(it.overview || 'Sin descripción.')}</p>` +
       (it.genres.length ? `<p class="genres">${esc(genreText(it.genres))}</p>` : '') + (it.vote > 0 ? votesLine(it) : '') + '<button type="button" class="sheet-list focusable"></button></div>';
     const lb = sheet.querySelector('.sheet-list');
-    const paintList = () => { lb.innerHTML = S.list.includes(it.id) ? ms('check') + '<span>Agregado</span>' : ms('add') + '<span>Agregar a Mi lista</span>'; };
+    const paintList = () => { lb.innerHTML = S.list.includes(it.id) ? ms('check') + '<span>Quitar de Mi lista</span>' : ms('add') + '<span>Agregar a Mi lista</span>'; };
     paintList();
     lb.onclick = () => { toggleList(it); paintList(); if (parse().name === 'lista') { const y = scrollY; render(true); scrollTo(0, y); } };
     sheet.inert = false; sheet.classList.add('on');
     sheet.firstChild.onclick = closeSheet; sheet.firstChild.focus({ preventScroll: true });
-    place(card);
+
   }
   document.addEventListener('click', e => {
     const d = e.target.closest && e.target.closest('[data-info]'); if (!d) return;
@@ -1005,7 +995,41 @@
   let sy = null;
   sheet.addEventListener('touchstart', e => { const b = sheet.querySelector('.sheet-body'); sy = !b || b.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
   sheet.addEventListener('touchend', e => { if (sy !== null && e.changedTouches[0].clientY - sy > 70) closeSheet(); sy = null; }, { passive: true });
-  addEventListener('hashchange', () => { back = null; closeSheet(); view.style.paddingBottom = ''; });
+  addEventListener('hashchange', () => { closeSheet(); });
+
+  let tg = null;
+  document.addEventListener('touchstart', e => {
+    tg = null;
+    if (COARSE || !$('.browse') || e.touches.length !== 1) return;
+    if (e.target.closest && e.target.closest('input,textarea,.hero-x')) return;
+    const t = e.touches[0], row = $('.row');
+    tg = { x: t.clientX, y: t.clientY, dy: 0, axis: '', base: S.row, t0: Date.now(), st: $('.rows-stack'), rh: row ? row.offsetHeight : 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!tg) return;
+    const t = e.touches[0], dx = t.clientX - tg.x, dy = t.clientY - tg.y;
+    if (!tg.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      tg.axis = Math.abs(dy) > Math.abs(dx) * 1.2 ? 'y' : 'x';
+      if (tg.axis === 'y' && tg.st) tg.st.style.transition = 'none';
+    }
+    if (tg.axis !== 'y' || !tg.st || !tg.rh) return;
+    if (e.cancelable) e.preventDefault();
+    tg.dy = dy;
+    const max = Math.max(0, $$('.row', tg.st).length - (S.n || 1)) * tg.rh;
+    const off = Math.max(0, Math.min(max, tg.base * tg.rh - dy));
+    tg.st.style.transform = `translateY(${-off}px)`;
+  }, { passive: false });
+  const tEnd = () => {
+    const g = tg; tg = null;
+    if (!g || g.axis !== 'y' || !g.st) return;
+    const v = Math.abs(g.dy) / Math.max(Date.now() - g.t0, 1);
+    const step = (Math.abs(g.dy) > g.rh * 0.22 || (v > 0.5 && Math.abs(g.dy) > 24)) ? (g.dy < 0 ? 1 : -1) : 0;
+    g.st.style.transition = ''; g.st.style.transform = '';
+    setRow(g.base + step);
+  };
+  document.addEventListener('touchend', tEnd, { passive: true });
+  document.addEventListener('touchcancel', tEnd, { passive: true });
 
   const inField = el => { const t = el && (el.nodeType === 1 ? el : el.parentElement); return !!(t && t.closest && t.closest('input,textarea')); };
   document.addEventListener('contextmenu', e => { if (!inField(e.target)) e.preventDefault(); });
@@ -1055,10 +1079,19 @@
       tr.scrollBy({ left: (dx > 0 ? 1 : -1) * step, behavior: 'smooth' });
       return;
     }
+    if (!$('.browse') || Math.abs(dx) > Math.abs(dy)) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - S.wt < 380) { wacc = 0; wlast = now; return; }
+    if (now - wlast > 160 || (wacc && Math.sign(wacc) !== Math.sign(dy))) wacc = 0;
+    wlast = now; wacc += dy;
+    if (Math.abs(wacc) < 40) return;
+    S.wt = now; wacc = 0;
+    setRow(S.row + (dy > 0 ? 1 : -1));
   }, { passive: false });
 
   let hx0 = null, hy0 = 0;
-  view.addEventListener('touchstart', e => { if (!e.target.closest('.browse .hero')) return; hx0 = e.touches[0].clientX; hy0 = e.touches[0].clientY; }, { passive: true });
+  view.addEventListener('touchstart', e => { if (!e.target.closest('.browse') || e.target.closest('.rows')) return; hx0 = e.touches[0].clientX; hy0 = e.touches[0].clientY; }, { passive: true });
   view.addEventListener('touchend', e => {
     if (hx0 == null) return;
     const t = e.changedTouches[0], dx = t.clientX - hx0, dy = t.clientY - hy0; hx0 = null;
@@ -1152,41 +1185,22 @@
   }
 
   /* ---------- Sincronización ---------- */
-  /* Refrescar sin recargar la página: no se pierde la pantalla completa */
-  let refreshing = false, start = null, pull = 0;
-  const setPull = v => { pull = v; document.documentElement.style.setProperty('--pull', v); document.documentElement.classList.toggle('pulling', v > 0); };
+  /* El logo busca cambios; si no hay, responde al instante */
+  let refreshing = false;
   async function refresh() {
-    if (refreshing || !entered || parse().name === 'play') return;
+    if (refreshing || !entered) return;
     if (!navigator.onLine) return toast('Sin conexión a internet.');
     refreshing = true; logoBtn.classList.add('refreshing');
-    const wait = new Promise(r => setTimeout(r, 900));
-    const ok = await Promise.race([update(false), new Promise(r => setTimeout(() => r(false), 15000))]);
-    await loadLocal(); ready.clear(); await wait;
-    refreshing = false; logoBtn.classList.remove('refreshing');
-    render(true);
-    if (!ok) toast('No se pudo actualizar.');
+    try {
+      if (!(await Sync.changed()) && !(await DB.get('failed'))) return toast('Todo está al día.');
+      const r = await update(false);
+      if (!r) return toast('No se pudo actualizar.');
+      if (r.added || r.updated || r.removed) { location.hash = '#/'; render(); } else toast('Todo está al día.');
+    } catch (e) { toast('No se pudo actualizar.'); }
+    finally { refreshing = false; logoBtn.classList.remove('refreshing'); }
   }
-  document.addEventListener('click', e => {
-    const fp = $('#fpanel');
-    if (fp && !fp.hidden && !e.target.closest('#fpanel, [data-act="filter"]')) { fp.hidden = true; e.preventDefault(); e.stopPropagation(); }
-  }, true);
-  let fy = null;
-  document.addEventListener('touchstart', e => { const fp = e.target.closest('#fpanel'); fy = fp && fp.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-  document.addEventListener('touchend', e => { const fp = $('#fpanel'); if (fp && fy !== null && e.changedTouches[0].clientY - fy > 70) fp.hidden = true; fy = null; }, { passive: true });
   logoBtn.setAttribute('aria-label', 'Actualizar'); logoBtn.title = 'Actualizar';
   logoBtn.addEventListener('click', refresh);
-  addEventListener('touchstart', e => {
-    const blocked = scrollY > 0 || e.touches.length !== 1 || !entered || refreshing || parse().name === 'play' || document.querySelector('.sheet.on') || (e.target.closest('.s-main') && e.target.closest('.s-main').scrollTop > 0) || e.target.closest('#fpanel');
-    start = blocked ? null : [e.touches[0].clientX, e.touches[0].clientY];
-  }, { passive: true });
-  addEventListener('touchmove', e => {
-    if (!start) return;
-    const dx = e.touches[0].clientX - start[0], dy = e.touches[0].clientY - start[1];
-    setPull(dy > 0 && dy > Math.abs(dx) ? Math.min(1, dy / 150) : 0);
-  }, { passive: true });
-  const release = e => { const go = pull >= 1 && e.type === 'touchend'; start = null; setPull(0); if (go) refresh(); };
-  addEventListener('touchend', release, { passive: true });
-  addEventListener('touchcancel', release, { passive: true });
 
   /* Descarga y novedades: todo interno, con porcentaje abajo */
   let lastCheck = 0, entered = false;
@@ -1202,11 +1216,11 @@
       if (entered && (r.added || r.updated || r.removed) && !['play', 't', 'buscar'].includes(parse().name)) render(true);
       const posters = visibleAll().flatMap(x => [x.poster, x.backdrop, x.logo]);
       Boot.precache(posters, first ? f => Boot.progress(60 + f * 40) : () => {});
-      return true;
+      return r;
     } catch (e) {
       console.warn(e);
       if (first) throw e;
-      return false;
+      return null;
     } finally { S.syncing = false; Boot.progress(100); }
   }
 
@@ -1220,8 +1234,17 @@
     let failed = null, usable;
     const data = new Promise(r => { usable = r; });
     (async () => {
+      /* Limpia episodios guardados por versiones anteriores */
+      const heavy = (await DB.all()).filter(i => i.seasonsData && i.seasonsData.length);
+      if (heavy.length) { heavy.forEach(i => { delete i.seasonsData; i.seasonsPending = true; }); await DB.putMany(heavy); }
       await loadLocal();
-      if (S.synced && S.items.size) { usable(); update(false); return; }
+      if (S.synced && S.items.size) {
+        usable();
+        const dirty = navigator.onLine && await Sync.changed().catch(() => false);
+        if (dirty) update(false);
+        else Boot.precache(visibleAll().flatMap(x => [x.poster, x.backdrop, x.logo]), () => {});
+        return;
+      }
       /* Primera vez: se puede entrar cuando los datos ya están guardados */
       const run = update(true);
       const wait = setInterval(async () => { await loadLocal(); if (S.synced && S.items.size) { clearInterval(wait); usable(); } }, 700);
@@ -1243,8 +1266,8 @@
     if (!S.items.size) return Boot.loader(true, errMsg(failed));
     entered = true;
     addEventListener('hashchange', () => render());
-    addEventListener('online', () => update(false));
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 1800000) update(false); });
+    addEventListener('online', async () => { if (await Sync.changed().catch(() => false)) update(false); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 1800000) { lastCheck = Date.now(); Sync.changed().then(c => c && update(false), () => {}); } });
     render();
     await Boot.images($$('#view img').slice(0, 8).map(i => i.src), 4000);
     if (parse().name !== 't') Boot.loader(false);

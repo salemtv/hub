@@ -17,7 +17,7 @@ window.APP_CONFIG = {
 
   // [PUNTO 4] Ya no hay "+N Ver todo": este es el límite duro por fila generada.
   ROW_LIMIT: 10,
-  // Continuar viendo: true = tarjetas de doble tamaño, false = tamaño normal
+  // Continuar viendo: true = tarjetas de doble tamaño, false = normal
   CONTINUE_WIDE: true,
 
   CONCURRENCY: 6,

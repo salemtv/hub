@@ -171,14 +171,17 @@
     const toPut = [], toDel = [];
     onProgress(`Descargando catálogo… 0/${list.length}`, 5);
     await pool(list, C.CONCURRENCY, async e => {
+      const sig = JSON.stringify(e), prev = existing.get(e.entryKey);
+      if (prev && prev.srcSig === sig) { done++; return; }
       try {
         const n = await TMDB.fetchItem(e, genres, { seasons: !main });
         if (!n) failed++;
         else {
           const old = existing.get(e.entryKey);
-          if (main && old && old.seasonsData && old.seasonsData.length && String(old.seasonNums) === String(n.seasonNums)) { n.seasonsData = old.seasonsData; n.seasonsPending = false; n.hash = rehash(n); }
+          n.srcSig = sig;
+          if (main && old && old.seasonsData && old.seasonsData.length) { n.seasonsData = old.seasonsData; n.seasonsPending = false; n.hash = rehash(n); }
           if (!old) { n.addedAt = Date.now(); n.initial = !!first; toPut.push(n); added++; }
-          else if (old.hash !== n.hash) {
+          else if (old.hash !== n.hash || old.srcSig !== sig) {
             n.addedAt = old.addedAt; n.initial = old.initial;
             toPut.push(n); updated++;
             if (old.id !== n.id) toDel.push(old.id);
@@ -208,7 +211,7 @@
     if (main) { const ids = primaryIds(all, catalog, overrides); urls = urlsOf(all.filter(r => ids.has(r.id)), overrides, false); }
     else urls = urlsOf(all, overrides, true);
     const base = 5 + span;
-    onProgress('Casi listo…', base);
+    onProgress('Guardando imágenes principales…', base);
     if (phase !== 'data') await cacheImages([...urls], (d, t) => onProgress(`Guardando imágenes… ${d}/${t}`, base + (100 - base) * d / Math.max(t, 1)), !main);
 
     await DB.set('catalog', catalog);
@@ -223,6 +226,7 @@
     await DB.set('categoryMap', categoryMap);
     // [NUEVO] Guardar hashes de fuentes
     await DB.set('srcHash', srcHash);
+    await DB.set('failed', failed);
     onProgress('Listo', 100);
     return { added, updated, removed: removed.length, failed, total: all.length };
   }
@@ -266,5 +270,10 @@
     return { changed: false };
   }
 
-  window.Sync = { run, runRest, checkUpdates };
+  async function changed() {
+    const { srcHash } = await readSources();
+    return JSON.stringify(srcHash) !== JSON.stringify(await DB.get('srcHash'));
+  }
+
+  window.Sync = { changed, run, runRest, checkUpdates };
 })();

@@ -33,7 +33,7 @@ body.kb .grab:focus::before{background:#fff}
 html:has(#splash:not(.splash--hidden):not([hidden])),html:has(#prof:not([hidden])),html:has(#load:not([hidden])),html:has(.sheet.on){overflow:hidden;overscroll-behavior:none}
 #prof{overscroll-behavior:contain}
 html,body,#view,.detail{overflow-x:clip;max-width:100%}
-.row-cv .card::after{content:"replay";position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:rgba(0,0,0,.38);color:#fff;font:normal 2.6rem/1 "Material Symbols Outlined";pointer-events:none}
+.row-cv .card::after{content:"motion_play";position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:rgba(0,0,0,.38);color:#fff;font:normal 2.6rem/1 "Material Symbols Outlined";pointer-events:none}
 #fpanel:not([hidden]){position:fixed;z-index:90;left:0;right:0;top:auto;bottom:0;margin:0 auto;width:auto;max-width:44rem;max-height:70vh;max-height:70svh;display:flex;flex-direction:column;flex-wrap:nowrap;gap:0;padding:0 0 env(safe-area-inset-bottom);overflow-y:auto;overscroll-behavior:contain;background:#12162a;border:0;border-top:1px solid rgba(255,255,255,.16);border-radius:1.4rem 1.4rem 0 0;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);animation:up .3s}
 @keyframes up{from{transform:translateY(100%)}}
 #fpanel::before{content:"";flex:none;position:sticky;top:0;height:1.8rem;background:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)) center/2.6rem .32rem no-repeat #12162a}

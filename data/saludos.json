@@ -1,0 +1,23 @@
+{
+ "manana": [
+"Buenos días, {nombre}",
+"¿Hora de una película, {nombre}?",
+"¡Arriba {nombre}! Un capítulo con el café",
+"{nombre}, hoy pinta para estreno"],
+
+ "tarde": [
+"Buenas tardes, {nombre}",
+"¿Qué vemos hoy, {nombre}?",
+"{nombre}, pausa merecida: elige algo", "¿Maratón de tarde, {nombre}?"],
+
+ "noche": [
+"Buenas noches, {nombre}",
+"Prepara las palomitas, {nombre}",
+"{nombre}, la función está por comenzar",
+"Luces apagadas, {nombre}. ¿Qué toca?"],
+
+ "madrugada": [
+"¿Sin sueño, {nombre}?",
+"{nombre}, solo un capítulo más...",
+"La madrugada es para el cine, {nombre}"]
+}

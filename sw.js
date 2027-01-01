@@ -1,5 +1,5 @@
 /* Service Worker — sube el número de versión cuando publiques cambios en el código */
-const V = 'v41'; 
+const V = 'v50'; 
 const SHELL = 'ch-shell-' + V;
 const DATA = 'ch-data';
 const IMG = 'ch-img-v1';
@@ -7,7 +7,7 @@ const FONT = 'ch-font';
 const ASSETS = [
 './',
 'index.html',
-'css/styles.css', 'css/boot.css', 'css/splash.css', 'js/splash.js', 'js/boot.js',
+'css/styles.css', 'css/boot.css', 'css/splash.css', 'js/boot.js', 'js/splash.js', 'data/saludos.json',
   'js/config.js', 'js/db.js', 'js/tmdb.js', 'js/sync.js', 'js/player.js', 'js/app.js',
   'manifest.webmanifest', 'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
@@ -46,10 +46,7 @@ self.addEventListener('fetch', e => {
   }
   // Imágenes: siempre desde caché si existen
   if (u.hostname === 'image.tmdb.org' || req.destination === 'image') {
-    e.respondWith(caches.match(req, { ignoreVary: true }).then(r => r || fetch(req).then(res => {
-      if (u.hostname === 'image.tmdb.org' && (res.ok || res.type === 'opaque')) { const cl = res.clone(); caches.open(IMG).then(c => c.put(req, cl)); }
-      return res;
-    })));
+    e.respondWith(caches.match(req, { ignoreVary: true }).then(r => r || fetch(req)));
     return;
   }
   if (u.origin === location.origin) e.respondWith(shell(req));

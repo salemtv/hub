@@ -45,8 +45,18 @@ body.kb .sheet-list:focus{outline:.16rem solid #fff;border-radius:.6rem}
 #logoBtn.refreshing img{animation:spin .8s linear infinite}
 /* Táctil: las filas usan el scroll nativo con el mismo imán que el horizontal */
 @media (pointer:coarse){
-  .browse .rows{overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y}
+  .browse .rows{overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-x pan-y}
   .browse .rows-stack{transform:none;transition:none;padding-bottom:2.6rem}
   .browse .row{scroll-snap-align:start;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
 }
 .more3{bottom:auto;top:.3rem}
+/* TV: sin el contorno amarillo del navegador */
+#rail,#rail .navs,#view,.rows,.track{outline:none!important}
+#rail :focus{outline:none!important}
+body.kb #rail .focusable:focus{outline:.16rem solid #fff!important}
+/* Táctil: el vertical lo maneja solo la app; el navegador, solo el horizontal */
+@media (pointer:coarse){
+  .browse,.browse *{touch-action:pan-x!important}
+  .browse .rows{overflow:hidden!important;scroll-snap-type:none!important}
+}
+@media (hover:hover) and (pointer:fine){.track{cursor:grab}.track.dragging,.track.dragging *{cursor:grabbing!important}.track.dragging{scroll-snap-type:none!important}}

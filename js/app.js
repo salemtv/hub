@@ -169,7 +169,7 @@
     const wide = row && row.poster;
     const inner = it.poster ? `<img src="${esc(it.poster)}" alt=""${lazy}>` :
       (it.type === 'channel' && it.logo ? `<span class="noimg chtile"><img src="${esc(it.logo)}" alt=""${lazy}><span>${esc(it.title)}</span></span>` : `<span class="noimg">${esc(it.title)}</span>`);
-    const ph = it.poster && !Boot.seen.has(it.poster) ? `<span class="noimg ph">${esc(it.title)}</span>` : '';
+    const ph = it.poster ? `<span class="noimg ph">${esc(it.title)}</span>` : '';
     return `<a class="card focusable${wide ? ' card-wide' : ''}" href="#/t/${encodeURIComponent(it.id)}" data-id="${esc(it.id)}" aria-label="${esc(it.title)}">` +
       ph + inner + dots(it) + (b ? `<span class="tag">${esc(b)}</span>` : '') + (t10 ? '<span class="t10">TOP10</span>' : '') + '</a>';
   }
@@ -178,7 +178,7 @@
     const t10 = it.ov.top10 !== false && isTop10(it);
     const img = it.frontimg || it.backdrop || '';
     const logo = it.logo ? `<img class="wide-logo" src="${esc(it.logo)}" alt="${esc(it.title)}">` : '';
-    const inner = img ? (Boot.seen.has(img) ? '' : `<span class="noimg ph">${esc(it.title)}</span>`) + `<img src="${esc(img)}" alt="">` : `<span class="noimg">${esc(it.title)}</span>`;
+    const inner = img ? `<span class="noimg ph">${esc(it.title)}</span>` + `<img src="${esc(img)}" alt="">` : `<span class="noimg">${esc(it.title)}</span>`;
     return `<a class="card card-wide focusable" href="#/t/${encodeURIComponent(it.id)}" data-id="${esc(it.id)}" aria-label="${esc(it.title)}">` +
       inner + `<span class="wide-overlay">${logo}</span>` + dots(it) +
       (b ? `<span class="tag">${esc(b)}</span>` : '') + (t10 ? '<span class="t10">TOP10</span>' : '') + '</a>';
@@ -496,7 +496,7 @@
 
   function setRow(i) {
     if (COARSE) { const r = $$('.row')[i], v = $('.rows'); if (r && v) { S.row = i; v.scrollTop = r.offsetTop; } return; }
-     if (!vp) return;
+    const vp = $('.rows'); if (!vp) return;
     const total = $$('.row', vp).length;
     S.row = Math.max(0, Math.min(Math.max(0, total - (S.n || 1)), i));
     vp.style.setProperty('--ri', S.row);
@@ -957,8 +957,35 @@
     const back = e.key === 'Escape' || e.key === 'BrowserBack' || e.key === 'GoBack' || e.key === 'XF86Back' || e.keyCode === 10009 || e.keyCode === 461 || (e.key === 'Backspace' && !inInput);
     if (back) { e.preventDefault(); goBack(); }
   });
-  const selClose = () => {};
-  addEventListener('pointerdown', () => { document.body.classList.remove('kb'); endPreview(); }, true);
+  let lpT = 0, lpX = 0, lpY = 0, lpFired = false;
+  const selX = on => { const x = $('#heroX'); if (x) x.hidden = !on; };
+  function selectCard(c) {
+    const it = S.items.get(c.dataset.id); if (!it) return;
+    $$('.card.sel').forEach(x => x.classList.remove('sel'));
+    c.classList.add('sel');
+    S.previewTouch = true; clearTimeout(S.ht); previewHero(it); S.previewTouch = true;
+  }
+  function selClose() { S.selMode = false; selX(false); endPreview(); }
+  addEventListener('pointerdown', e => {
+    document.body.classList.remove('kb');
+    clearTimeout(lpT); lpFired = false;
+    if (!S.selMode) endPreview();
+    const c = !S.selMode && e.pointerType !== 'mouse' && e.target.closest && e.target.closest('.card[data-id]');
+    if (c && $('.browse')) {
+      lpX = e.clientX; lpY = e.clientY;
+      lpT = setTimeout(() => {
+        lpFired = true; S.selMode = true; selX(true); selectCard(c);
+        if (navigator.vibrate) navigator.vibrate(15);
+      }, 450);
+    }
+  }, true);
+  addEventListener('pointermove', e => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) { clearTimeout(lpT); lpT = 0; } }, { passive: true });
+  ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, () => { clearTimeout(lpT); lpT = 0; }, true));
+  document.addEventListener('click', e => {
+    const c = e.target.closest && e.target.closest('.card[data-id]');
+    if (lpFired && e.target.closest && e.target.closest('.card')) { e.preventDefault(); e.stopPropagation(); lpFired = false; return; }
+    if (S.selMode && c && $('.browse') && !c.classList.contains('sel')) { e.preventDefault(); e.stopPropagation(); selectCard(c); }
+  }, true);
 
   /* Panel de información (solo texto) */
   const sheet = document.createElement('aside');
@@ -1030,6 +1057,88 @@
   };
   document.addEventListener('touchend', tEnd, { passive: true });
   document.addEventListener('touchcancel', tEnd, { passive: true });
+
+  /* Táctil: deslizar en vertical en cualquier parte de la pestaña mueve las categorías */
+  (function () {
+    let anim = 0;
+    addEventListener('touchstart', e => {
+      const t = e.target, v = $('.browse .rows');
+      if (!COARSE || !v || e.touches.length !== 1 || !t.closest || !t.closest('.browse')) return;
+      cancelAnimationFrame(anim);
+      const x0 = e.touches[0].clientX, y0 = e.touches[0].clientY, s0 = v.scrollTop;
+      let axis = '', y = y0, time = e.timeStamp, speed = 0;
+      const move = ev => {
+        const p = ev.touches[0], dx = p.clientX - x0, dy = p.clientY - y0;
+        if (!axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8) axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+        if (axis !== 'y') return;
+        if (ev.cancelable) ev.preventDefault();
+        speed = (p.clientY - y) / Math.max(1, ev.timeStamp - time); y = p.clientY; time = ev.timeStamp;
+        v.scrollTop = s0 - dy;
+        const max = v.scrollHeight - v.clientHeight, want = s0 - dy, over = want < 0 ? -want : want > max ? max - want : 0;
+        const st = v.firstElementChild; st.style.transition = 'none'; st.style.transform = over ? `translateY(${over * 0.35}px)` : '';
+      };
+      const end = ev => {
+        /* Los oyentes van en el propio elemento: siguen vivos aunque la portada se redibuje */
+        t.removeEventListener('touchmove', move); t.removeEventListener('touchend', end); t.removeEventListener('touchcancel', end);
+        const moved = v.scrollTop - s0;
+        if (axis !== 'y' && !moved && !$$('.row', v).some(r => Math.abs(r.offsetTop - s0) < 2)) return snap(v, s0, 0);
+        const st = v.firstElementChild;
+        if (st.style.transform) { st.style.transition = 'transform .5s cubic-bezier(.25,1.5,.5,1)'; st.style.transform = ''; }
+        if (axis === 'y') snap(v, s0, ev.timeStamp - time > 100 ? 0 : speed);
+      };
+      t.addEventListener('touchmove', move, { passive: false });
+      t.addEventListener('touchend', end); t.addEventListener('touchcancel', end);
+    }, { passive: true, capture: true });
+
+    function snap(v, from, speed) {
+      const max = v.scrollHeight - v.clientHeight;
+      const tops = $$('.row', v).map(r => Math.min(r.offsetTop, max));
+      if (!tops.length) return;
+      const near = y => tops.reduce((b, top, i) => Math.abs(top - y) < Math.abs(tops[b] - y) ? i : b, 0);
+      const start = near(from), now = v.scrollTop, moved = now - from;
+      let i = near(now - speed * 180);
+      /* Un gesto corto pero claro avanza al menos una categoría */
+      if (i === start && (Math.abs(moved) > 40 || Math.abs(speed) > 0.3)) i = Math.max(0, Math.min(tops.length - 1, start + Math.sign(moved || -speed)));
+      const dist = tops[i] - now, t0 = performance.now();
+      const step = t => {
+        const k = Math.max(0, Math.min(1, (t - t0) / 380));
+        v.scrollTop = now + dist * (1 + 2.1 * Math.pow(k - 1, 3) + 1.1 * Math.pow(k - 1, 2));
+        if (k < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+    }
+  })();
+
+  /* PC: arrastrar con el ratón para mover una categoría a los lados */
+  (function () {
+    let dragged = false, timer = 0;
+    addEventListener('pointerdown', e => {
+      dragged = false;
+      const tr = e.target.closest && e.target.closest('.track');
+      if (COARSE || e.pointerType !== 'mouse' || e.button !== 0 || !tr) return;
+      const x0 = e.clientX, s0 = tr.scrollLeft;
+      let x = x0, time = e.timeStamp, speed = 0;
+      const move = ev => {
+        if (!dragged && Math.abs(ev.clientX - x0) < 6) return;
+        if (!dragged) { dragged = true; clearTimeout(timer); tr.classList.add('dragging'); }
+        speed = (ev.clientX - x) / Math.max(1, ev.timeStamp - time); x = ev.clientX; time = ev.timeStamp;
+        tr.scrollLeft = s0 - (ev.clientX - x0);
+      };
+      const up = ev => {
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        if (!dragged) return;
+        const want = tr.scrollLeft - (ev.timeStamp - time > 100 ? 0 : speed * 200);
+        const pad = parseFloat(getComputedStyle(tr).scrollPaddingLeft) || 0, left = tr.getBoundingClientRect().left;
+        const spots = $$('.card', tr).map(c => c.getBoundingClientRect().left - left - pad + tr.scrollLeft);
+        const to = spots.reduce((b, p) => Math.abs(p - want) < Math.abs(b - want) ? p : b, spots[0] || 0);
+        tr.scrollTo({ left: to, behavior: 'smooth' });
+        timer = setTimeout(() => tr.classList.remove('dragging'), 450);
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    }, true);
+    /* Soltar después de arrastrar no abre el artículo */
+    addEventListener('click', e => { if (dragged && e.detail) { dragged = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  })();
 
   const inField = el => { const t = el && (el.nodeType === 1 ? el : el.parentElement); return !!(t && t.closest && t.closest('input,textarea')); };
   document.addEventListener('contextmenu', e => { if (!inField(e.target)) e.preventDefault(); });

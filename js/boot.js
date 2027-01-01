@@ -85,6 +85,10 @@
   addEventListener('keydown', e => {
     const r = el('prof'); if (!r || r.hidden) return;
     e.stopImmediatePropagation();
+    /* Enter (PC o control remoto) en el apodo activa Crear / Guardar */
+    if ((e.key === 'Enter' || e.keyCode === 13) && e.target.tagName === 'INPUT') {
+      e.preventDefault(); const ok = r.querySelector('#pOk, #pSave'); if (ok && !e.repeat) ok.click(); return;
+    }
     const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
     if (!step || (e.target.tagName === 'INPUT' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) return;
     e.preventDefault(); document.body.classList.add('kb');

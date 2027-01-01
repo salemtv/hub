@@ -1,0 +1,185 @@
+/* SPLASH: edita aquí la animación */
+.splash {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  overflow: hidden;
+  perspective: 1200px;
+}
+
+.splash__logo {
+  position: absolute;
+  z-index: 2;
+  width: 70px;
+  height: auto;
+  /* Estado inicial: totalmente fuera de la esquina superior derecha */
+  transform: translate3d(300px, -300px, 0) rotate(-45deg) scale(0.9);
+  opacity: 0;
+  animation: splash-cat 5.6s linear forwards;
+  will-change: transform, opacity;
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@keyframes splash-cat {
+  /* ============================================================
+     ESCENA 1: ASOMO PARCIAL ESQUINA SUPERIOR DERECHA
+     Solo se ve una parte (un ojo) → se oculta
+     ============================================================ */
+  0% {
+    transform: translate3d(300px, -300px, 0) rotate(-45deg) scale(0.9);
+    opacity: 0;
+  }
+  /* Se acerca lo justo para que solo un borde/ojo entre en pantalla */
+  5% {
+    transform: translate3d(210px, -230px, 0) rotate(-45deg) scale(0.92);
+    opacity: 0.4;
+  }
+  /* Asomo máximo: solo una porción visible (el resto fuera) */
+  8% {
+    transform: translate3d(180px, -200px, 0) rotate(-45deg) scale(0.95);
+    opacity: 0.9;
+  }
+  /* Se mantiene asomado un instante */
+  11% {
+    transform: translate3d(178px, -198px, 0) rotate(-45deg) scale(0.95);
+    opacity: 0.9;
+  }
+  /* Se vuelve a ocultar */
+  15% {
+    transform: translate3d(300px, -300px, 0) rotate(-45deg) scale(0.9);
+    opacity: 0;
+  }
+
+  /* ============================================================
+     ESCENA 2: ASOMO PARCIAL LADO DERECHO
+     ============================================================ */
+  17% {
+    transform: translate3d(300px, 20px, 0) rotate(-45deg) scale(0.9);
+    opacity: 0;
+  }
+  /* Asomo parcial: solo un borde entra */
+  21% {
+    transform: translate3d(200px, 10px, 0) rotate(-45deg) scale(0.93);
+    opacity: 0.5;
+  }
+  /* Asomo máximo parcial */
+  24% {
+    transform: translate3d(180px, 8px, 0) rotate(-45deg) scale(0.95);
+    opacity: 0.9;
+  }
+  27% {
+    transform: translate3d(178px, 8px, 0) rotate(-45deg) scale(0.95);
+    opacity: 0.9;
+  }
+  /* Se oculta */
+  30% {
+    transform: translate3d(300px, 20px, 0) rotate(-45deg) scale(0.9);
+    opacity: 0;
+  }
+
+  /* ============================================================
+     ESCENA 3: DOBLE SALTO DESDE LA IZQUIERDA AL CENTRO
+     ============================================================ */
+  /* Aparece fuera de la izquierda */
+  32% {
+    transform: translate3d(-300px, 30px, 0) rotate(15deg) scale(0.92);
+    opacity: 0;
+  }
+  /* Impulso primer salto */
+  35% {
+    transform: translate3d(-200px, -20px, 0) rotate(10deg) scale(0.96);
+    opacity: 0.55;
+  }
+  /* Arco primer salto */
+  38% {
+    transform: translate3d(-120px, -70px, 0) rotate(-8deg) scale(1.02);
+    opacity: 0.9;
+  }
+  /* Caída primer salto */
+  41% {
+    transform: translate3d(-75px, -15px, 0) rotate(5deg) scale(0.98);
+    opacity: 0.95;
+  }
+  /* Preparación segundo salto */
+  44% {
+    transform: translate3d(-60px, 10px, 0) rotate(0deg) scale(0.96);
+    opacity: 1;
+  }
+  /* Arco segundo salto */
+  47% {
+    transform: translate3d(-20px, -80px, 0) rotate(-10deg) scale(1.08);
+    opacity: 1;
+  }
+  /* Aterriza en el centro → MEOW aquí */
+  50% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1.1);
+    opacity: 1;
+  }
+  /* Rebote leve */
+  54% {
+    transform: translate3d(0, -6px, 0) rotate(0deg) scale(1.05);
+    opacity: 1;
+  }
+  58% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1.03);
+    opacity: 1;
+  }
+
+  /* ============================================================
+     ESCENA 4: DOBLE SALTO HACIA LA DERECHA Y DESAPARECE
+     (mismo estilo que la entrada, fluido sin pausas)
+     ============================================================ */
+  /* Anticipación (pequeño impulso a la izq) */
+  63% {
+    transform: translate3d(-10px, 0, 0) rotate(-3deg) scale(1.0);
+    opacity: 1;
+  }
+  /* Impulso primer salto derecha */
+  66% {
+    transform: translate3d(50px, -50px, 0) rotate(12deg) scale(1.04);
+    opacity: 1;
+  }
+  /* Arco primer salto derecha */
+  70% {
+    transform: translate3d(120px, -60px, 0) rotate(18deg) scale(1.1);
+    opacity: 1;
+  }
+  /* Caída primer salto */
+  73% {
+    transform: translate3d(160px, -10px, 0) rotate(10deg) scale(1.05);
+    opacity: 1;
+  }
+  /* Preparación segundo salto */
+  76% {
+    transform: translate3d(175px, 12px, 0) rotate(5deg) scale(1.0);
+    opacity: 1;
+  }
+  /* Arco segundo salto */
+  81% {
+    transform: translate3d(250px, -70px, 0) rotate(25deg) scale(1.2);
+    opacity: 0.9;
+  }
+  /* Sale por la derecha y desaparece */
+  88% {
+    transform: translate3d(340px, -20px, 0) rotate(35deg) scale(1.4);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(460px, 40px, 0) rotate(45deg) scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* Ocultar splash al terminar */
+.splash--hidden {
+  display: none;
+}
+.splash[hidden]{display:none}
+.splash{touch-action:none}
+@media (prefers-reduced-motion:reduce){.splash__logo{opacity:1;transform:none}}

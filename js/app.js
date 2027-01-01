@@ -921,6 +921,11 @@
     if (j >= rows.length) return true;
     if (j < 0) return false;
     const ar = a.getBoundingClientRect(), cx = ar.left + ar.width / 2;
+    const own = row.querySelectorAll('.card');
+    if (own.length > 1 && a === own[own.length - 1]) {
+      const next = rows[j].querySelectorAll('.card'), end = next[next.length - 1];
+      if (end) { end.focus({ preventScroll: true }); vis(end); return true; }
+    }
     let best = null, bd = Infinity;
     rows[j].querySelectorAll('.focusable').forEach(el => {
       const r = el.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - cx);
@@ -1114,7 +1119,7 @@
     let dragged = false, timer = 0;
     addEventListener('pointerdown', e => {
       dragged = false;
-      const tr = e.target.closest && e.target.closest('.track');
+      const tr = e.target.closest && e.target.closest('.track,.seasons');
       if (COARSE || e.pointerType !== 'mouse' || e.button !== 0 || !tr) return;
       const x0 = e.clientX, s0 = tr.scrollLeft;
       let x = x0, time = e.timeStamp, speed = 0;
@@ -1129,7 +1134,7 @@
         if (!dragged) return;
         const want = tr.scrollLeft - (ev.timeStamp - time > 100 ? 0 : speed * 200);
         const pad = parseFloat(getComputedStyle(tr).scrollPaddingLeft) || 0, left = tr.getBoundingClientRect().left;
-        const spots = $$('.card', tr).map(c => c.getBoundingClientRect().left - left - pad + tr.scrollLeft);
+        const spots = [...tr.children].map(c => c.getBoundingClientRect().left - left - pad + tr.scrollLeft);
         const to = spots.reduce((b, p) => Math.abs(p - want) < Math.abs(b - want) ? p : b, spots[0] || 0);
         tr.scrollTo({ left: to, behavior: 'smooth' });
         timer = setTimeout(() => tr.classList.remove('dragging'), 450);
@@ -1139,6 +1144,18 @@
     /* Soltar después de arrastrar no abre el artículo */
     addEventListener('click', e => { if (dragged && e.detail) { dragged = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   })();
+
+  /* Atajo: pulsar fuera cierra lo que esté desplegado (misma lógica que su botón) */
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (!t.closest || t.closest('button, a, input, #rail, .sheet, .sheet-shade, #fpanel')) return;
+    const d = $('.detail');
+    if (d) {
+      if (d.dataset.mode && d.dataset.mode !== 'info' && !t.closest('.d-panel, .d-tabs')) return setMode('info');
+      const it = S.items.get(S.detailId);
+      if (S.expanded && it && !t.closest('.overview, .d-panel')) { S.expanded = false; fitOverview(it); }
+    } else if (S.selMode && !t.closest('.card, .hero-info')) selClose();
+  }, true);
 
   const inField = el => { const t = el && (el.nodeType === 1 ? el : el.parentElement); return !!(t && t.closest && t.closest('input,textarea')); };
   document.addEventListener('contextmenu', e => { if (!inField(e.target)) e.preventDefault(); });
@@ -1301,10 +1318,15 @@
     if (!navigator.onLine) return toast('Sin conexión a internet.');
     refreshing = true; logoBtn.classList.add('refreshing');
     try {
-      if (!(await Sync.changed()) && !(await DB.get('failed'))) return toast('Todo está al día.');
+      const dirty = await Sync.changed();
+      if (!dirty) {
+        /* Respuesta inmediata; lo que falló antes se reintenta de fondo */
+        if (await DB.get('failed')) update(false);
+        return toast('Todo está al día.');
+      }
       const r = await update(false);
       if (!r) return toast('No se pudo actualizar.');
-      if (r.added || r.updated || r.removed) { location.hash = '#/'; render(); } else toast('Todo está al día.');
+      if (r.added || r.updated || r.removed) { location.hash = '#/'; render(); } else if (dirty) { render(true); toast('Contenido actualizado.'); } else toast('Todo está al día.');
     } catch (e) { toast('No se pudo actualizar.'); }
     finally { refreshing = false; logoBtn.classList.remove('refreshing'); }
   }
@@ -1316,12 +1338,29 @@
   /* En cola: una actualización nunca se descarta si ya hay otra en curso */
   let job = Promise.resolve();
   const update = first => (job = job.catch(() => {}).then(() => runUpdate(first)));
+  const META = ['seasonsData', 'seasonsPending', 'hash', 'srcSig', 'addedAt', 'initial', '_top10', '_top10Badge'];
+  const photo = () => new Map([...S.items.values()].filter(x => !x.hidden).map(x => [x.id, JSON.stringify(x, (k, v) => META.includes(k) ? undefined : v)]));
+  const summary = r => [[r.added, 'nuevo'], [r.updated, 'cambiado'], [r.removed, 'eliminado']]
+    .filter(p => p[0]).map(p => `${p[0]} ${p[1]}${p[0] > 1 ? 's' : ''}`).join(' · ');
+  let notice = '';
   async function runUpdate(first) {
+    const before = first ? null : photo();
     if (!first && !navigator.onLine) return true;
     S.syncing = true; lastCheck = Date.now(); Boot.progress(0);
     try {
       const r = await Sync.run({ first, phase: 'data', onProgress: (t, p) => Boot.progress(p * .6) });
       await loadLocal(); ready.clear();
+      if (before) {
+        const after = photo();
+        r.added = [...after.keys()].filter(k => !before.has(k)).length;
+        r.removed = [...before.keys()].filter(k => !after.has(k)).length;
+        r.updated = [...after].filter(([k, v]) => before.has(k) && before.get(k) !== v).length;
+        const msg = summary(r);
+        if (msg) { if (entered) toast(msg); else notice = msg; }
+      }
+      /* Buscar y Mi lista se repintan sin perder lo escrito */
+      if (entered && parse().name === 'buscar') paintSearch();
+      if (entered && parse().name === 'lista') paintList();
       if (entered && (r.added || r.updated || r.removed) && !['play', 't', 'buscar'].includes(parse().name)) render(true);
       const posters = visibleAll().flatMap(x => [x.poster, x.backdrop, x.logo]);
       Boot.precache(posters, first ? f => Boot.progress(60 + f * 40) : () => {});
@@ -1374,6 +1413,7 @@
     await Promise.all([data, new Promise(r => setTimeout(r, 3000))]);
     if (!S.items.size) return Boot.loader(true, errMsg(failed));
     entered = true;
+    if (notice) toast(notice);
     addEventListener('hashchange', () => render());
     addEventListener('online', async () => { if (await Sync.changed().catch(() => false)) update(false); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 1800000) { lastCheck = Date.now(); Sync.changed().then(c => c && update(false), () => {}); } });

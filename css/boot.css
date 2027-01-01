@@ -14,7 +14,7 @@
 .round{width:2.8rem;height:2.8rem;border-radius:50%;border:.14rem solid #3a4056;background:#171b2b;color:#fff;display:grid;place-items:center;flex:none}
 .av-wrap .round{position:absolute;right:0;bottom:.3rem}
 .name-row{font-size:1.5rem;font-weight:700;line-height:1.35}
-#prof input:not([type=file]){width:10rem;padding:.85rem 1.2rem;border-radius:10rem;border:.14rem solid #3a4056;background:transparent;color:#fff;font:inherit;font-size:1.1rem;text-align:center}
+#prof input:not([type=file]){width:100%;padding:.85rem 1.2rem;border-radius:10rem;border:.14rem solid #3a4056;background:transparent;color:#fff;font:inherit;font-size:1.1rem;text-align:center}
 body.kb #prof .focusable:focus{outline:.2rem solid #fff;outline-offset:.24rem}
 .av-add{position:absolute;inset:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center}
 .av-add .ms{font-size:4rem}
@@ -60,3 +60,9 @@ body.kb #rail .focusable:focus{outline:.16rem solid #fff!important}
   .browse .rows{overflow:hidden!important;scroll-snap-type:none!important}
 }
 @media (hover:hover) and (pointer:fine){.track{cursor:grab}.track.dragging,.track.dragging *{cursor:grabbing!important}.track.dragging{scroll-snap-type:none!important}}
+/* TV: ningún contorno en la barra, ni propio ni del navegador */
+*:focus,*:focus-visible{outline-color:transparent;-webkit-focus-ring-color:transparent}
+#rail,#rail *,#logoBtn,#logoBtn *{outline:0 solid transparent!important;-webkit-tap-highlight-color:transparent;-webkit-focus-ring-color:transparent!important}
+#rail :focus,body.kb #rail .nav:focus,body.kb .logo-btn:focus{box-shadow:none!important;border-color:transparent!important}
+body.kb .nav:focus:not(.on),body.kb .logo-btn:focus{background:transparent!important}
+@media (hover:hover) and (pointer:fine){.seasons{cursor:grab}}
